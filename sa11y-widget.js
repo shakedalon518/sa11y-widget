@@ -320,14 +320,12 @@
   }
 
   function toggleFilter(filterName, enabled, newState) {
-    // Clear all filter styles first
     clearStyle('monochrome');
     clearStyle('highcontrast');
     clearStyle('blackyellow');
     clearStyle('sepia');
     clearStyle('invert');
 
-    // Update all filter states
     state.monochromeEnabled = newState.monochrome || false;
     state.highContrastEnabled = newState.highcontrast || false;
     state.blackYellowEnabled = newState.blackyellow || false;
@@ -338,26 +336,57 @@
       let css;
       switch (filterName) {
         case 'monochrome':
-          css = `${SELECTORS.exclude} { filter: grayscale(100%) !important; }`;
+          css = `
+            html body {
+              filter: grayscale(100%) !important;
+            }
+            #sa11y-widget-root, #sa11y-widget-root * {
+              filter: none !important;
+            }
+          `;
           break;
         case 'highcontrast':
-          css = `${SELECTORS.exclude} { filter: contrast(1.5) !important; }`;
+          css = `
+            html body {
+              filter: contrast(1.2) !important;
+            }
+            #sa11y-widget-root, #sa11y-widget-root * {
+              filter: none !important;
+            }
+          `;
           break;
         case 'blackyellow':
-          // Black background, yellow text
           css = `
-            ${SELECTORS.exclude} {
-              filter: grayscale(100%) sepia(100%) saturate(5) !important;
-              background-color: #000 !important;
-              color: #ffff00 !important;
+            html body {
+              background: #000 !important;
+              color: #ff0 !important;
+            }
+            body *:not(#sa11y-widget-root):not(#sa11y-widget-root *) {
+              background: #000 !important;
+              color: #ff0 !important;
+              border-color: #ff0 !important;
             }
           `;
           break;
         case 'sepia':
-          css = `${SELECTORS.exclude} { filter: sepia(100%) !important; }`;
+          css = `
+            html body {
+              filter: sepia(100%) !important;
+            }
+            #sa11y-widget-root, #sa11y-widget-root * {
+              filter: none !important;
+            }
+          `;
           break;
         case 'invert':
-          css = `${SELECTORS.exclude} { filter: invert(1) !important; }`;
+          css = `
+            html body {
+              filter: invert(1) !important;
+            }
+            #sa11y-widget-root, #sa11y-widget-root * {
+              filter: none !important;
+            }
+          `;
           break;
       }
       if (css) {
@@ -497,8 +526,8 @@
         const updatePosition = () => {
           const rect = img.getBoundingClientRect();
           badge.style.position = 'fixed';
-          badge.style.top = (rect.top + window.scrollY) + 'px';
-          badge.style.left = (rect.left + window.scrollX) + 'px';
+          badge.style.top = rect.top + 'px';
+          badge.style.left = rect.left + 'px';
           badge.style.maxWidth = rect.width + 'px';
         };
 
@@ -517,16 +546,10 @@
   function setFontSize(percent) {
     state.fontSizePercent = percent;
     if (percent !== 100) {
-      const zoomValue = (percent / 100).toFixed(2);
+      const scale = percent / 100;
       const css = `
-        body > ${SELECTORS.exclude} {
-          zoom: ${zoomValue} !important;
-        }
-        @supports not (zoom: 1) {
-          body > ${SELECTORS.exclude} {
-            transform: scale(${zoomValue}) !important;
-            transform-origin: top left !important;
-          }
+        body :not(#sa11y-widget-root):not(#sa11y-widget-root *) {
+          font-size: calc(1em * ${scale}) !important;
         }
       `;
       createOrUpdateStyle('fontsize', css);
@@ -606,7 +629,6 @@
   }
 
   function resetAll() {
-    // Clear all styles
     clearStyle('animations');
     clearStyle('keyboard');
     clearStyle('text-selection');
@@ -627,12 +649,10 @@
     clearStyle('cursor-large-black');
     clearStyle('cursor-large-white');
 
-    // Remove elements
     const guide = document.getElementById('sa11y-reading-guide');
     if (guide) guide.remove();
     clearAltTexts();
 
-    // Reset state
     state.animationsStopped = false;
     state.keyboardNavigation = false;
     state.ttsActive = false;
@@ -786,7 +806,6 @@
       }
     }
 
-    // Sliders
     const fontSlider = document.getElementById('sa11y-fontsize-slider');
     if (fontSlider) fontSlider.value = state.fontSizePercent;
 
@@ -799,7 +818,6 @@
     const wordSlider = document.getElementById('sa11y-wordspacing-slider');
     if (wordSlider) wordSlider.value = state.wordSpacingPx;
 
-    // Cursor buttons
     const cursorBlackBtn = document.getElementById('sa11y-cursor-black-btn');
     const cursorWhiteBtn = document.getElementById('sa11y-cursor-white-btn');
     if (cursorBlackBtn) {
@@ -820,6 +838,18 @@
         cursorWhiteBtn.setAttribute('aria-pressed', 'false');
       }
     }
+
+    const fontValue = document.getElementById('sa11y-fontsize-value');
+    if (fontValue) fontValue.textContent = state.fontSizePercent + '%';
+
+    const lineValue = document.getElementById('sa11y-lineheight-value');
+    if (lineValue) lineValue.textContent = state.lineHeightPercent + '%';
+
+    const letterValue = document.getElementById('sa11y-letterspacing-value');
+    if (letterValue) letterValue.textContent = state.letterSpacingPx + 'px';
+
+    const wordValue = document.getElementById('sa11y-wordspacing-value');
+    if (wordValue) wordValue.textContent = state.wordSpacingPx + 'px';
   }
 
   function speakText(text, lang) {
@@ -882,7 +912,7 @@
           <p>${stmt.features.intro}</p>
           <div class="sa11y-feature-columns">
             <div>
-              <h3>Widget Features</h3>
+              <h3>${lang === 'he' ? 'תכונות הווידג׳ט' : 'Widget Features'}</h3>
               <ul>
     `;
 
@@ -950,28 +980,35 @@
   // ============================================================================
 
   function createWidget() {
-    // Create widget root
     if (document.getElementById(WIDGET_ROOT_ID)) {
-      return; // Already created
+      return;
     }
 
     const root = document.createElement('div');
     root.id = WIDGET_ROOT_ID;
     document.body.appendChild(root);
 
-    // Inject widget styles
     const widgetStyles = document.createElement('style');
     widgetStyles.id = 'sa11y-widget-styles';
     widgetStyles.textContent = `
       #${WIDGET_ROOT_ID} {
         position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        top: 0;
+        inset: 0;
         z-index: 999999;
         font-family: Arial, sans-serif;
-        direction: auto;
+        direction: rtl;
+        pointer-events: none;
+      }
+
+      #${TRIGGER_ID},
+      #${PANEL_ID},
+      #sa11y-statement-overlay,
+      #sa11y-statement-modal,
+      #${TRIGGER_ID} *,
+      #${PANEL_ID} *,
+      #sa11y-statement-overlay *,
+      #sa11y-statement-modal * {
+        pointer-events: auto;
       }
 
       #${TRIGGER_ID} {
@@ -1021,6 +1058,8 @@
         opacity: 0;
         pointer-events: none;
         transition: all 0.3s ease;
+        direction: rtl;
+        text-align: right;
       }
 
       #${PANEL_ID}.open {
@@ -1035,6 +1074,8 @@
         font-weight: bold;
         color: ${COLORS.primary};
         flex-shrink: 0;
+        direction: rtl;
+        text-align: right;
       }
 
       .sa11y-panel-scroll {
@@ -1054,6 +1095,8 @@
         font-size: 12px;
         text-transform: uppercase;
         letter-spacing: 0.5px;
+        direction: rtl;
+        text-align: right;
       }
 
       .sa11y-button-group {
@@ -1114,6 +1157,8 @@
         font-size: 11px;
         color: ${COLORS.lightGray};
         margin-bottom: 4px;
+        direction: rtl;
+        text-align: right;
       }
 
       .sa11y-slider {
@@ -1230,6 +1275,8 @@
 
       .sa11y-statement-content {
         padding: 20px;
+        direction: rtl;
+        text-align: right;
       }
 
       .sa11y-statement-content h1 {
@@ -1303,7 +1350,6 @@
         pointer-events: none;
       }
 
-      /* Mobile styles */
       @media (max-width: 600px) {
         #${TRIGGER_ID} {
           width: 44px;
@@ -1338,137 +1384,124 @@
     `;
     document.head.appendChild(widgetStyles);
 
-    // Create trigger button
     const trigger = document.createElement('button');
     trigger.id = TRIGGER_ID;
     trigger.innerHTML = '♿';
-    trigger.setAttribute('aria-label', 'Open accessibility menu');
+    trigger.setAttribute('aria-label', 'פתח תפריט נגישות');
     trigger.setAttribute('aria-expanded', 'false');
-    trigger.setAttribute('title', 'Accessibility menu');
+    trigger.setAttribute('title', 'תפריט נגישות');
     root.appendChild(trigger);
 
-    // Create panel
     const panel = document.createElement('div');
     panel.id = PANEL_ID;
     panel.setAttribute('role', 'region');
-    panel.setAttribute('aria-label', 'Accessibility options');
+    panel.setAttribute('aria-label', 'אפשרויות נגישות');
     panel.innerHTML = `
-      <div class="sa11y-header">Accessibility</div>
-      <div class="sa11y-panel-scroll">
-        <!-- Navigation section -->
+      <div class="sa11y-header">נגישות</div>
+      <div class="sa11y-panel-scroll" dir="rtl">
         <div class="sa11y-section">
-          <div class="sa11y-section-title">Navigation</div>
+          <div class="sa11y-section-title">ניווט</div>
           <div class="sa11y-button-group">
-            <button id="sa11y-anim-btn" class="sa11y-btn" title="Stop animations">Stop animations</button>
-            <button id="sa11y-key-btn" class="sa11y-btn" title="Keyboard navigation">Focus outlines</button>
-            <button id="sa11y-tts-btn" class="sa11y-btn" title="Text-to-speech">Text-to-speech</button>
+            <button id="sa11y-anim-btn" class="sa11y-btn" title="עצירת אנימציות">עצירת אנימציות</button>
+            <button id="sa11y-key-btn" class="sa11y-btn" title="הדגשת פוקוס">הדגשת פוקוס</button>
+            <button id="sa11y-tts-btn" class="sa11y-btn" title="הקראת טקסט">הקראת טקסט</button>
           </div>
         </div>
 
-        <!-- Display Filters section -->
         <div class="sa11y-section">
-          <div class="sa11y-section-title">Display Filters</div>
+          <div class="sa11y-section-title">מסנני תצוגה</div>
           <div class="sa11y-button-group">
             <div class="sa11y-button-row">
-              <button id="sa11y-filter-monochrome-btn" class="sa11y-btn" title="Monochrome">B/W</button>
-              <button id="sa11y-filter-highcontrast-btn" class="sa11y-btn" title="High contrast">Contrast</button>
+              <button id="sa11y-filter-monochrome-btn" class="sa11y-btn" title="שחור לבן">שחור לבן</button>
+              <button id="sa11y-filter-highcontrast-btn" class="sa11y-btn" title="ניגודיות גבוהה">ניגודיות</button>
             </div>
             <div class="sa11y-button-row">
-              <button id="sa11y-filter-blackyellow-btn" class="sa11y-btn" title="Black/Yellow">B/Y</button>
-              <button id="sa11y-filter-sepia-btn" class="sa11y-btn" title="Sepia">Sepia</button>
+              <button id="sa11y-filter-blackyellow-btn" class="sa11y-btn" title="שחור צהוב">שחור-צהוב</button>
+              <button id="sa11y-filter-sepia-btn" class="sa11y-btn" title="ספיה">ספיה</button>
             </div>
             <div class="sa11y-button-row">
-              <button id="sa11y-filter-invert-btn" class="sa11y-btn" title="Invert">Invert</button>
-              <button id="sa11y-hide-images-btn" class="sa11y-btn" title="Hide images">Hide img</button>
+              <button id="sa11y-filter-invert-btn" class="sa11y-btn" title="היפוך צבעים">היפוך</button>
+              <button id="sa11y-hide-images-btn" class="sa11y-btn" title="הסתרת תמונות">הסתר תמונות</button>
             </div>
           </div>
         </div>
 
-        <!-- Content section -->
         <div class="sa11y-section">
-          <div class="sa11y-section-title">Content</div>
+          <div class="sa11y-section-title">תוכן</div>
           <div class="sa11y-button-group">
-            <button id="sa11y-highlight-links-btn" class="sa11y-btn" title="Highlight links">Highlight links</button>
-            <button id="sa11y-highlight-headings-btn" class="sa11y-btn" title="Highlight headings">Highlight headings</button>
-            <button id="sa11y-readable-font-btn" class="sa11y-btn" title="Readable font">Readable font</button>
-            <button id="sa11y-reading-guide-btn" class="sa11y-btn" title="Reading guide">Reading guide</button>
-            <button id="sa11y-alt-text-btn" class="sa11y-btn" title="Display alt text">Show alt text</button>
+            <button id="sa11y-highlight-links-btn" class="sa11y-btn" title="הדגשת קישורים">הדגש קישורים</button>
+            <button id="sa11y-highlight-headings-btn" class="sa11y-btn" title="הדגשת כותרות">הדגש כותרות</button>
+            <button id="sa11y-readable-font-btn" class="sa11y-btn" title="גופן קריא">גופן קריא</button>
+            <button id="sa11y-reading-guide-btn" class="sa11y-btn" title="מדריך קריאה">מדריך קריאה</button>
+            <button id="sa11y-alt-text-btn" class="sa11y-btn" title="הצגת טקסט חלופי">הצג ALT</button>
           </div>
         </div>
 
-        <!-- Font size -->
         <div class="sa11y-section">
           <div class="sa11y-slider-group">
             <div class="sa11y-slider-label">
-              <span>Font size</span>
+              <span>גודל טקסט</span>
               <span id="sa11y-fontsize-value">100%</span>
             </div>
             <input type="range" id="sa11y-fontsize-slider" class="sa11y-slider" min="80" max="200" value="100" step="10">
           </div>
         </div>
 
-        <!-- Line height -->
         <div class="sa11y-section">
           <div class="sa11y-slider-group">
             <div class="sa11y-slider-label">
-              <span>Line height</span>
+              <span>גובה שורה</span>
               <span id="sa11y-lineheight-value">100%</span>
             </div>
             <input type="range" id="sa11y-lineheight-slider" class="sa11y-slider" min="100" max="300" value="100" step="25">
           </div>
         </div>
 
-        <!-- Letter spacing -->
         <div class="sa11y-section">
           <div class="sa11y-slider-group">
             <div class="sa11y-slider-label">
-              <span>Letter space</span>
+              <span>ריווח אותיות</span>
               <span id="sa11y-letterspacing-value">0px</span>
             </div>
             <input type="range" id="sa11y-letterspacing-slider" class="sa11y-slider" min="0" max="10" value="0" step="1">
           </div>
         </div>
 
-        <!-- Word spacing -->
         <div class="sa11y-section">
           <div class="sa11y-slider-group">
             <div class="sa11y-slider-label">
-              <span>Word space</span>
+              <span>ריווח מילים</span>
               <span id="sa11y-wordspacing-value">0px</span>
             </div>
             <input type="range" id="sa11y-wordspacing-slider" class="sa11y-slider" min="0" max="10" value="0" step="1">
           </div>
         </div>
 
-        <!-- Cursor -->
         <div class="sa11y-section">
-          <div class="sa11y-section-title">Cursor</div>
+          <div class="sa11y-section-title">סמן</div>
           <div class="sa11y-button-group">
             <div class="sa11y-button-row">
-              <button id="sa11y-cursor-black-btn" class="sa11y-btn" title="Large black cursor">Large ●</button>
-              <button id="sa11y-cursor-white-btn" class="sa11y-btn" title="Large white cursor">Large ○</button>
+              <button id="sa11y-cursor-black-btn" class="sa11y-btn" title="סמן גדול שחור">סמן שחור</button>
+              <button id="sa11y-cursor-white-btn" class="sa11y-btn" title="סמן גדול לבן">סמן לבן</button>
             </div>
           </div>
         </div>
       </div>
 
       <div class="sa11y-footer">
-        <button id="sa11y-reset-btn" class="sa11y-btn" title="Reset all settings">Reset</button>
-        <button id="sa11y-statement-btn" class="sa11y-btn" title="Accessibility statement">Statement</button>
+        <button id="sa11y-reset-btn" class="sa11y-btn" title="איפוס כל ההגדרות">איפוס</button>
+        <button id="sa11y-statement-btn" class="sa11y-btn" title="הצהרת נגישות">הצהרה</button>
       </div>
     `;
     root.appendChild(panel);
 
-    // Create statement overlay
     const overlay = document.createElement('div');
     overlay.id = 'sa11y-statement-overlay';
     overlay.innerHTML = '<div id="sa11y-statement-modal"></div>';
     root.appendChild(overlay);
 
-    // Attach event listeners
     attachEventListeners();
 
-    // Load and apply saved state
     loadState();
     updateAllControls();
   }
@@ -1480,7 +1513,6 @@
     const statementBtn = document.getElementById('sa11y-statement-btn');
     const overlay = document.getElementById('sa11y-statement-overlay');
 
-    // Toggle panel
     if (trigger) {
       trigger.addEventListener('click', () => {
         state.panelOpen = !state.panelOpen;
@@ -1494,12 +1526,10 @@
       });
     }
 
-    // Reset button
     if (resetBtn) {
       resetBtn.addEventListener('click', resetAll);
     }
 
-    // Statement button
     if (statementBtn) {
       statementBtn.addEventListener('click', () => {
         const lang = state.statementLang || 'he';
@@ -1509,7 +1539,6 @@
         overlay.classList.add('open');
         modal.setAttribute('dir', stmt.isRTL ? 'rtl' : 'ltr');
 
-        // Attach lang toggle listeners
         const langBtns = modal.querySelectorAll('.sa11y-lang-btn');
         langBtns.forEach(btn => {
           btn.addEventListener('click', () => {
@@ -1521,7 +1550,6 @@
           });
         });
 
-        // Attach close listener
         const closeBtn = modal.querySelector('#sa11y-close-statement');
         if (closeBtn) {
           closeBtn.addEventListener('click', () => {
@@ -1552,7 +1580,6 @@
       }
     }
 
-    // Close overlay on background click
     if (overlay) {
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) {
@@ -1561,7 +1588,6 @@
       });
     }
 
-    // Navigation buttons
     const animBtn = document.getElementById('sa11y-anim-btn');
     if (animBtn) {
       animBtn.addEventListener('click', () => {
@@ -1584,13 +1610,12 @@
         if (!state.ttsActive) {
           const selected = getSelectedText();
           if (selected) {
-            // Auto-detect language
             const lang = /[\u0590-\u05FF]/.test(selected) ? 'he' : 'en';
             state.ttsLang = lang;
             speakText(selected, lang);
             toggleTTS(true);
           } else {
-            alert('Please select text to read aloud');
+            alert('אנא סמן טקסט להקראה');
             return;
           }
         } else {
@@ -1601,7 +1626,6 @@
       });
     }
 
-    // Filter buttons
     const filterButtons = [
       { id: 'sa11y-filter-monochrome-btn', name: 'monochrome' },
       { id: 'sa11y-filter-highcontrast-btn', name: 'highcontrast' },
@@ -1635,7 +1659,6 @@
       });
     }
 
-    // Content buttons
     const linkBtn = document.getElementById('sa11y-highlight-links-btn');
     if (linkBtn) {
       linkBtn.addEventListener('click', () => {
@@ -1676,7 +1699,6 @@
       });
     }
 
-    // Sliders
     const fontSlider = document.getElementById('sa11y-fontsize-slider');
     if (fontSlider) {
       fontSlider.addEventListener('input', (e) => {
@@ -1713,7 +1735,6 @@
       });
     }
 
-    // Cursor buttons
     const cursorBlackBtn = document.getElementById('sa11y-cursor-black-btn');
     if (cursorBlackBtn) {
       cursorBlackBtn.addEventListener('click', () => {
